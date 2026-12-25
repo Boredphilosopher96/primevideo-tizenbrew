@@ -1,0 +1,27 @@
+{
+  "name": "primevideo-tizenbrew",
+  "appName": "Prime Video (Diagnostic + AdSkip)",
+  "version": "1.0.0",
+  "description": "TizenBrew site-mod for Prime Video web: on-screen DRM/EME diagnostic overlay plus best-effort ad skipping. Clean original implementation.",
+  "packageType": "mods",
+  "websiteURL": "https://www.primevideo.com",
+  "main": "primevideo.js",
+  "evaluateScriptOnDocumentStart": true,
+  "keys": [
+    "ColorF0Red",
+    "ColorF1Green",
+    "ColorF2Yellow",
+    "ColorF3Blue",
+    "MediaPlayPause",
+    "MediaPlay",
+    "MediaPause",
+    "MediaStop",
+    "MediaFastForward",
+    "MediaRewind"
+  ],
+  "author": "Boredphilosopher96",
+  "repository": {
+    "url": "https://github.com/Boredphilosopher96/primevideo-tizenbrew"
+  },
+  "license": "MIT"
+}
