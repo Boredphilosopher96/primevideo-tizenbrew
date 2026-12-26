@@ -77,9 +77,8 @@
   const nativeUA = navigator.userAgent;
   const isSignIn = /^\/ap\//.test(location.pathname);
   const CHROME_UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/' +
-    ((/\b(\d{2,3})\.0\.\d{3,5}\.\d+/.exec(nativeUA) || [0, '120'])[1]) + '.0.0.0 Safari/537.36';
-  const HEADER_FLAG = 'pvtb-header-tried';
-  let identityApplied = false, header = /Chrome\//.test(nativeUA) ? 'browser' : 'TV';
+    ((/\b(\d{2,3})\.0\.\d{3,5}\.\d+/.exec(nativeUA) || [0, '130'])[1]) + '.0.0.0 Safari/537.36';
+  let identityApplied = false;
   if (cfg.identity === 'chrome' && !isSignIn && /Tizen|SMART-TV/i.test(nativeUA) && !/Chrome\//.test(nativeUA)) {
     try {
       const ua = CHROME_UA;
@@ -89,25 +88,8 @@
     } catch (e) { note('identity', e); }
   }
 
-  /* Amazon's server also reads the User-Agent header. For a TV it turns every
-     Play button into a link to the TV app and leaves the web player out. Script
-     cannot set that header, but Samsung's web setting API can, for this app
-     only and until TizenBrew restarts. Tried once per session, then one reload. */
-  (function switchHeader() {
-    if (cfg.identity !== 'chrome' || isSignIn || header === 'browser' || !/(^|\.)primevideo\.com$/.test(location.hostname)) return;
-    let api = null;
-    try { api = window.tizen && window.tizen.websetting; } catch (e) { /* not exposed here */ }
-    if (!api || typeof api.setUserAgentString !== 'function') { header = 'TV (Samsung setting not reachable)'; return; }
-    try {
-      if (sessionStorage.getItem(HEADER_FLAG)) { header = 'TV (switch had no effect)'; return; }
-      sessionStorage.setItem(HEADER_FLAG, '1');
-      header = 'TV, switching...';
-      api.setUserAgentString(CHROME_UA, function () { location.reload(); }, function (e) {
-        header = 'TV (switch refused: ' + ((e && (e.name || e.message)) || 'error') + ')';
-      });
-    } catch (e) { header = 'TV (switch failed: ' + (e.name || e.message) + ')'; }
-  })();
-
+  /* Amazon's server also reads the User-Agent header, which a script cannot set.
+     For a TV it may send a page whose Play buttons only link to the TV app. */
   /* True when the page only offers links into the TV app. */
   function appOnly() {
     return !!document.querySelector('a[href^="https://app.primevideo.com/watch"]') &&
@@ -136,7 +118,7 @@
     if (!e) return 'unknown';
     const c = e.cause;
     return [e.code, e.name, c && (c.code || c.name || (typeof c === 'string' ? c : '')), e.message]
-      .filter(Boolean).filter(function (x, i, a) { return a.indexOf(x) === i; }).join(' | ').slice(0, 170);
+      .filter(Boolean).filter(function (x, i, a) { return a.indexOf(x) === i; }).join(' | ').slice(0, 400);
   }
 
   function onPlayer(p) {
@@ -601,6 +583,28 @@
     if (/UNSUPPORTED|OUT_OF_DATE|MISSING_|unsupported/.test(diag.sdk + diag.playerError)) return 'YES, player said so (see Player)';
     return 'not seen';
   }
+  /* Remember which codecs the player asks for. Calls pass through unchanged. */
+  const codecs = { audio: 'none requested', video: 'none requested' };
+  function noteCodec(mime) {
+    const m = /^(audio|video)\/([^;]+);?\s*(?:codecs="?([^"]+)"?)?/.exec(String(mime));
+    if (m) codecs[m[1]] = (m[3] || '?') + ' (' + m[2] + ')';
+  }
+  [[window.MediaSource, 'addSourceBuffer'], [window.SourceBuffer, 'changeType']].forEach(function (x) {
+    const proto = x[0] && x[0].prototype, original = proto && proto[x[1]];
+    if (typeof original !== 'function') return;
+    proto[x[1]] = function (mime) { noteCodec(mime); return original.apply(this, arguments); };
+  });
+  function audioSupport() {
+    const ok = function (c) {
+      try { return window.MediaSource && MediaSource.isTypeSupported('audio/mp4; codecs="' + c + '"') ? 'yes' : 'no'; } catch (e) { return '?'; }
+    };
+    return 'AAC ' + ok('mp4a.40.2') + ', HE-AAC ' + ok('mp4a.40.5') + ', Dolby AC-3 ' + ok('ac-3') + ', E-AC-3 ' + ok('ec-3');
+  }
+  function saveMediaError(v) {
+    const text = v.error.code + ' ' + (ERR_NAMES[v.error.code] || '') + ': ' + (v.error.message || 'no message') +
+      ' [at ' + v.currentTime.toFixed(1) + ' s, audio ' + codecs.audio + ', video ' + codecs.video + ']';
+    if (v.error !== diag.lastMediaErrorObject) { diag.lastMediaErrorObject = v.error; diag.mediaError = text; }
+  }
   const ERR_NAMES = { 1: 'ABORTED', 2: 'NETWORK', 3: 'DECODE', 4: 'SRC_NOT_SUPPORTED' };
 
   /* Which of Prime's own player features are on the page right now. */
@@ -614,7 +618,7 @@
 
   function diagRows() {
     const m = activePlayer(), v = m && m.video, t = m && readTimeline(m.p);
-    if (v && v.error) diag.mediaError = v.error.code + ' ' + (ERR_NAMES[v.error.code] || '') + ' ' + (v.error.message || '').slice(0, 110);
+    if (v && v.error) saveMediaError(v);
     const kinds = t ? t.items.map(function (i) {
       const c = t.infos[i.contentId]; return c ? String(c.contentType).slice(0, 6) : '?';
     }).slice(0, 14).join(' ') : '';
@@ -622,12 +626,14 @@
       ['Page', location.host + location.pathname.slice(0, 40)],
       ['TV browser', nativeUA.replace('Mozilla/5.0 ', '')],
       ['Shown to site', identityApplied ? navigator.userAgent.replace('Mozilla/5.0 ', '') : 'same as TV browser'],
-      ['Page request', header + (appOnly() ? '. Play buttons are TV-APP LINKS ONLY' : ''), appOnly()],
+      ['Web playback', appOnly() ? 'OFF: Amazon only offers its TV app on this page' : 'no block seen on this page', appOnly()],
       ['Unsupported?', unsupportedText(), unsupportedText() !== 'not seen'],
       ['DRM', diag.drm, /no EME|Widevine no, PlayReady no/.test(diag.drm)],
       ['Player', diag.sdk + (m ? ', state ' + m.state : '')],
       ['Video', v ? 'ready ' + v.readyState + ', net ' + v.networkState + ', ' + (v.paused ? 'paused' : 'playing') + ', ' + v.videoWidth + 'x' + v.videoHeight +
         ', t ' + v.currentTime.toFixed(1) + ', ' + v.playbackRate + 'x' + (v.muted ? ', muted' : '') : 'no full-screen video'],
+      ['Codecs in use', 'audio ' + codecs.audio + ', video ' + codecs.video],
+      ['TV audio support', audioSupport()],
       ['Player error', diag.playerError, diag.playerError !== 'none'],
       ['Media error', diag.mediaError, diag.mediaError !== 'none'],
       ['Script error', diag.lastError, diag.lastError !== 'none'],
@@ -662,7 +668,7 @@
   window.addEventListener('error', function (e) {
     const t = e.target;
     if (t && t.tagName === 'VIDEO' && t.error) {
-      diag.mediaError = t.error.code + ' ' + (ERR_NAMES[t.error.code] || '') + ' ' + (t.error.message || '').slice(0, 110);
+      saveMediaError(t);
     } else if (e.message) { diag.lastError = ('page: ' + e.message).slice(0, 160); }
   }, true);
 
@@ -1136,14 +1142,6 @@
     if (used) { e.preventDefault(); e.stopImmediatePropagation(); }
   }
   ['keydown', 'keypress', 'keyup'].forEach(function (t) { window.addEventListener(t, onKey, true); });
-
-  /* TizenBrew registers keys before it opens the page; repeat it here in case. */
-  guard('keys', function () {
-    const dev = window.tizen && window.tizen.tvinputdevice;
-    if (!dev) return;
-    ['ChannelUp', 'ChannelDown', 'ColorF1Green', 'ColorF2Yellow', 'ColorF3Blue', 'MediaPlayPause', 'MediaPlay', 'MediaPause',
-      'MediaFastForward', 'MediaRewind'].forEach(function (k) { try { dev.registerKey(k); } catch (e) { /* not on this remote */ } });
-  })();
 
   /* ------------------------------------------------------------------ */
   /* Heartbeat: one light timer instead of page-wide observers           */

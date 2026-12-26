@@ -30,14 +30,15 @@ Live video is never skipped, muted or sped up.
 
 Press Channel Down and photograph the screen. Start with these rows:
 
-- **Page request** says "TV-APP LINKS ONLY": Amazon recognised a TV and left out its web player, so Play does nothing.
+- **Web playback** says "OFF": Amazon recognised a TV and only offers its TV app, so Play does nothing. This module cannot change that.
 - **DRM** and **Player error**: the TV or Amazon refused the video.
+- **Media error**, **Codecs in use** and **TV audio support**: the full error text, and the sound and picture formats involved.
 - **Ad signal** says "NO timeline": ads cannot be recognised, so playback is left alone.
 
 ## How it works
 
 - **Ads.** The player's public `timeline` names every item. The module acts only on `Advertisement` and `AdTransition`. It calls the player's own `seek()` once the ad's `skipOffset` has passed, which is the rule the player itself enforces. If the player object is not available it uses the on-screen `atvwebplayersdk-ad-timer`. With neither, it does nothing.
-- **Browser identity.** Amazon picks its streaming format from the browser name. A Samsung TV's name leads to Apple's FairPlay format, which hangs. The module names the engine the TV really runs, Chrome on Linux. It also asks Samsung's `websetting` API to use that name for page requests, which lasts until TizenBrew restarts and applies to other modules opened in the meantime. "TV's own" turns both off.
+- **Browser identity.** Amazon picks its streaming format from the browser name. A Samsung TV's name leads to Apple's FairPlay format, which hangs. The module names the engine the TV really runs, Chrome on Linux. "TV's own" turns this off. It does not change the User-Agent header the TV sends to Amazon.
 - DRM, sign-in and subscription checks are not touched.
 
 MIT licence.
