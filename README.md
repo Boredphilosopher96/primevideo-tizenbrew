@@ -1,78 +1,43 @@
-# primevideo-tizenbrew
+# Prime Video for TizenBrew
 
-A [TizenBrew](https://github.com/reisxd/TizenBrew) **site-modification module** for
-Prime Video on the web (`https://www.primevideo.com`), for Samsung Tizen TVs.
+Opens primevideo.com on a Samsung TV with ad skipping, playback speed and remote control. Prime's own player (X-Ray, subtitles, audio, next episode) is left as it is.
 
-Its **first and main job is diagnostic**: it tells you *on screen* whether Prime
-Video's DRM-protected video can play at all inside TizenBrew. Ad-skipping is a
-best-effort secondary feature that only matters if video actually plays.
+It is the Prime Video **website**, not Samsung's Prime Video app, which TizenBrew cannot open.
 
-> Clean original implementation. Not a fork of any other Prime Video module.
+## Remote
 
-## Add it on your TV
+| Key | Browsing | Watching |
+| --- | --- | --- |
+| Arrows | Move the highlight | Left/Right: jump 10 s. Up/Down: go to the player's buttons |
+| OK | Open | Pause or play, or press the highlighted button |
+| Back | Go back | Close X-Ray or a menu, then leave the buttons, then close the video |
+| Channel Up or Green | Tools menu | Tools menu |
+| Channel Down or Blue | Diagnostics | Diagnostics |
+| Yellow | Pointer on or off | Pointer on or off |
+| Play, Pause, Rewind, Fast Forward | - | Same as on the remote |
 
-TizenBrew → **Module Manager → Add GitHub module** and enter:
+## Tools menu
 
-```
-Boredphilosopher96/primevideo-tizenbrew
-```
+- **Playback speed**: 0.5x to 2x, remembered. A speed picked in Prime's own menu is kept too.
+- **Skip ads**: skips an ad as soon as Prime's player allows it.
+- **Mute and speed up other ads**: for ads the player will not skip. Sound and speed go back to normal when the ad ends.
+- **Ad speed**: 2x to 16x.
+- **Pointer**, **Diagnostics**, **Browser identity**, **Reload page**.
 
-Then open the module. It loads `https://www.primevideo.com` with the diagnostic
-script injected.
+Live video is never skipped, muted or sped up.
 
-## The on-screen overlay
+## If something does not work
 
-A status overlay appears top-left as soon as the page loads. It reports, in order:
+Press Channel Down and photograph the screen. Start with these rows:
 
-1. **Module loaded** + version + page URL + current `userAgent`.
-2. **EME / DRM capability probe** — `navigator.requestMediaKeySystemAccess` for
-   `com.widevine.alpha`, `com.microsoft.playready`, and
-   `com.microsoft.playready.recommendation` with a minimal H.264/AAC config.
-   Shows **SUPPORTED** (with robustness if any) or **REJECTED** (with the error).
-3. **Unsupported-browser check** — whether Prime is showing a "not supported /
-   update your browser" page.
-4. **`<video>` state** — whether a `<video>` element appears, its `readyState`,
-   whether `currentTime` is advancing, and any `MediaError` code/message.
-5. **Ad state** — what ad state it can detect, and a skipped-ads counter.
+- **Page request** says "TV-APP LINKS ONLY": Amazon recognised a TV and left out its web player, so Play does nothing.
+- **DRM** and **Player error**: the TV or Amazon refused the video.
+- **Ad signal** says "NO timeline": ads cannot be recognised, so playback is left alone.
 
-## Remote buttons (color keys)
+## How it works
 
-| Button | Action |
-| ------ | ------ |
-| 🔴 **RED** | Toggle the overlay on/off |
-| 🟢 **GREEN** | Toggle desktop-Chrome **User-Agent spoof**, then reload |
-| 🟡 **YELLOW** | Toggle ad-handling on/off |
-| 🔵 **BLUE** | Re-run the EME capability probe |
+- **Ads.** The player's public `timeline` names every item. The module acts only on `Advertisement` and `AdTransition`. It calls the player's own `seek()` once the ad's `skipOffset` has passed, which is the rule the player itself enforces. If the player object is not available it uses the on-screen `atvwebplayersdk-ad-timer`. With neither, it does nothing.
+- **Browser identity.** Amazon picks its streaming format from the browser name. A Samsung TV's name leads to Apple's FairPlay format, which hangs. The module names the engine the TV really runs, Chrome on Linux. It also asks Samsung's `websetting` API to use that name for page requests, which lasts until TizenBrew restarts and applies to other modules opened in the meantime. "TV's own" turns both off.
+- DRM, sign-in and subscription checks are not touched.
 
-## User-Agent spoof
-
-Prime Video may refuse to play on a "TV browser" user-agent. The module can spoof
-a desktop Chrome UA to get past an *"unsupported browser"* page.
-
-- It is **OFF by default**, so the **first load reports the honest native state**.
-- Press **GREEN** to turn it ON; the page reloads and the setting persists
-  (`localStorage`). Press GREEN again to turn it off.
-- `evaluateScriptOnDocumentStart: true` is set so the override is applied as
-  early as the host allows.
-
-## Ad handling (best effort)
-
-Prime inserts many ads **server-side into the same stream (SSAI)**, so there is
-often no "skip" button. The module therefore, in order:
-
-1. clicks a skip control if one is visible;
-2. otherwise tries to **seek past** the ad (only works if the player allows it);
-3. otherwise **mutes + accelerates** playback so the ad burns through fast;
-4. hides obvious ad overlays.
-
-It restores volume/speed when the ad ends. All of this is reported live in the
-overlay's "Ad state" line.
-
-## Files
-
-- `package.json` — TizenBrew `mods` manifest.
-- `primevideo.js` — the single injected script (plain ES2017, no build step).
-
-## License
-
-MIT
+MIT licence.
