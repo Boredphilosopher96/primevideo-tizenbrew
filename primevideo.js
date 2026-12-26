@@ -1,5 +1,5 @@
 /*
- * primevideo-tizenbrew 2.0.0 - MIT licence. Original work, no build step (ES2017).
+ * primevideo-tizenbrew 2.0.1 - MIT licence. Original work, no build step (ES2017).
  *
  * TizenBrew evaluates this file in every frame, very early, on every navigation.
  * How it works, and the evidence for every player signal used, is in README.md.
@@ -10,7 +10,7 @@
   try { if (window.top !== window) return; } catch (e) { return; }
   if (window.__pvtb) return;
 
-  const VERSION = '2.0.0';
+  const VERSION = '2.0.1';
   const STORE_KEY = 'pvtb-settings';
   const MUTE_FLAG = 'pvtb-muted-for-ad';
   const PLAYER_MUTED_KEY = 'atvwebplayersdk_muted';
@@ -46,7 +46,7 @@
   /* Settings                                                            */
   /* ------------------------------------------------------------------ */
 
-  const DEFAULTS = { ads: true, adFast: true, adRate: 4, speed: 1, identity: 'chrome' };
+  const DEFAULTS = { ads: true, adFast: true, adRate: 4, speed: 1 };
   const cfg = Object.assign({}, DEFAULTS);
   try {
     const saved = JSON.parse(lsGet(STORE_KEY) || '{}');
@@ -64,32 +64,10 @@
     if (!quiet && settingHooks[key]) guard('setting ' + key, settingHooks[key])(value);
   }
 
-  /* ------------------------------------------------------------------ */
-  /* Browser identity                                                    */
-  /*                                                                     */
-  /* Amazon's player picks its DRM and streaming path from               */
-  /* navigator.userAgent. The TV's own string has no "Chrome/" token, so */
-  /* the player takes it for AppleWebKit and chooses FairPlay + HLS,     */
-  /* which a Samsung TV does not have. Naming the engine the TV really   */
-  /* runs (Chromium on Linux) selects the normal Widevine + DASH path.   */
-  /* ------------------------------------------------------------------ */
-
-  const nativeUA = navigator.userAgent;
   const isSignIn = /^\/ap\//.test(location.pathname);
-  const CHROME_UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/' +
-    ((/\b(\d{2,3})\.0\.\d{3,5}\.\d+/.exec(nativeUA) || [0, '130'])[1]) + '.0.0.0 Safari/537.36';
-  let identityApplied = false;
-  if (cfg.identity === 'chrome' && !isSignIn && /Tizen|SMART-TV/i.test(nativeUA) && !/Chrome\//.test(nativeUA)) {
-    try {
-      const ua = CHROME_UA;
-      Object.defineProperty(Navigator.prototype, 'userAgent', { configurable: true, get: function () { return ua; } });
-      Object.defineProperty(Navigator.prototype, 'appVersion', { configurable: true, get: function () { return ua.slice(8); } });
-      identityApplied = navigator.userAgent === ua;
-    } catch (e) { note('identity', e); }
-  }
 
-  /* Amazon's server also reads the User-Agent header, which a script cannot set.
-     For a TV it may send a page whose Play buttons only link to the TV app. */
+  /* Amazon does not offer web playback on TVs: there, its Play buttons only
+     link to the TV app. This module does not change that. */
   /* True when the page only offers links into the TV app. */
   function appOnly() {
     return !!document.querySelector('a[href^="https://app.primevideo.com/watch"]') &&
@@ -502,7 +480,6 @@
     { t: 'Ad speed', k: 'adRate', o: [[2, '2x'], [4, '4x'], [8, '8x'], [16, '16x']] },
     { t: 'Pointer', v: function () { return pointer.on ? 'On' : 'Off'; }, run: function () { togglePointer(); closeMenu(); } },
     { t: 'Diagnostics', run: function () { closeMenu(); toggleDiag(true); } },
-    { t: 'Browser identity', k: 'identity', o: [['chrome', 'Chrome'], ['native', 'TV\'s own']], after: function () { toast('Reload to apply'); } },
     { t: 'Reload page', run: function () { closeMenu(); location.reload(); } }
   ];
   const menu = { open: false, sel: 0 };
@@ -624,8 +601,7 @@
     }).slice(0, 14).join(' ') : '';
     return [
       ['Page', location.host + location.pathname.slice(0, 40)],
-      ['TV browser', nativeUA.replace('Mozilla/5.0 ', '')],
-      ['Shown to site', identityApplied ? navigator.userAgent.replace('Mozilla/5.0 ', '') : 'same as TV browser'],
+      ['TV browser', navigator.userAgent.replace('Mozilla/5.0 ', '')],
       ['Web playback', appOnly() ? 'OFF: Amazon only offers its TV app on this page' : 'no block seen on this page', appOnly()],
       ['Unsupported?', unsupportedText(), unsupportedText() !== 'not seen'],
       ['DRM', diag.drm, /no EME|Widevine no, PlayReady no/.test(diag.drm)],
@@ -1175,5 +1151,5 @@
   window.addEventListener('pagehide', guard('pagehide', function () { endAd('page closed'); }));
   document.addEventListener('fullscreenchange', guard('fullscreen', mountUi));
 
-  window.__pvtb = { version: VERSION, cfg: cfg, diag: diag, players: players, rows: diagRows, nav: nav, ad: ad, controls: controls, identity: identityApplied };
+  window.__pvtb = { version: VERSION, cfg: cfg, diag: diag, players: players, rows: diagRows, nav: nav, ad: ad, controls: controls };
 })();

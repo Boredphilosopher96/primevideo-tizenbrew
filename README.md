@@ -1,6 +1,8 @@
 # Prime Video for TizenBrew
 
-Opens primevideo.com on a Samsung TV with ad skipping, playback speed and remote control. Prime's own player (X-Ray, subtitles, audio, next episode) is left as it is.
+> **This module does not play video on TVs.** Amazon does not offer web playback in TV browsers: on a Samsung TV, primevideo.com's Play buttons only link to Amazon's own TV app. The module does not disguise the TV or try to get around that. The repository is kept for reference.
+
+Browses primevideo.com on a Samsung TV. Where Amazon does provide its web player, it adds ad skipping, playback speed and remote control. Prime's own player (X-Ray, subtitles, audio, next episode) is left as it is.
 
 It is the Prime Video **website**, not Samsung's Prime Video app, which TizenBrew cannot open.
 
@@ -22,7 +24,7 @@ It is the Prime Video **website**, not Samsung's Prime Video app, which TizenBre
 - **Skip ads**: skips an ad as soon as Prime's player allows it.
 - **Mute and speed up other ads**: for ads the player will not skip. Sound and speed go back to normal when the ad ends.
 - **Ad speed**: 2x to 16x.
-- **Pointer**, **Diagnostics**, **Browser identity**, **Reload page**.
+- **Pointer**, **Diagnostics**, **Reload page**.
 
 Live video is never skipped, muted or sped up.
 
@@ -38,7 +40,6 @@ Press Channel Down and photograph the screen. Start with these rows:
 ## How it works
 
 - **Ads.** The player's public `timeline` names every item. The module acts only on `Advertisement` and `AdTransition`. It calls the player's own `seek()` once the ad's `skipOffset` has passed, which is the rule the player itself enforces. If the player object is not available it uses the on-screen `atvwebplayersdk-ad-timer`. With neither, it does nothing.
-- **Browser identity.** Amazon picks its streaming format from the browser name. A Samsung TV's name leads to Apple's FairPlay format, which hangs. The module names the engine the TV really runs, Chrome on Linux. "TV's own" turns this off. It does not change the User-Agent header the TV sends to Amazon.
 - DRM, sign-in and subscription checks are not touched.
 
 MIT licence.
